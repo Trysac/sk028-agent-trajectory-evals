@@ -1,24 +1,16 @@
-# Security notes
+# Security & Threat Model
 
-## Threat model
+## Threat Model
 
-`trysac-agent-trajectory-evals` is a pure library without I/O. The main risks are:
+`agent-trajectory-evals` processes untrusted agent transcripts and policy files.
 
-- **Supply chain**: a compromised dependency or CI action. Mitigation: standard library only,
-  `Cargo.lock` with crates.io checksums and `--locked` builds, `cargo-audit` (RustSec) and
-  OSV-Scanner in the gates, Dependabot weekly updates, actions pinned by commit SHA, minimal
-  workflow permissions.
-- **Leaked secrets**: tokens committed by mistake. Mitigation: `gitleaks` runs in the local gates
-  and in CI; `.env` files are git-ignored.
-- **Insecure code**: memory unsafety, disabled TLS verification, command injection. Mitigation:
-  `unsafe_code = "forbid"` in `Cargo.toml`, clippy with `-D warnings`, and the factory's Semgrep
-  rules (`.semgrep/factory-rules.yml`, `nosemgrep` ignored); fix the code instead of silencing it.
-- **Untrusted input**: callers may pass hostile strings. Mitigation: validate input and return
-  explicit errors; never panic on input; never spawn a shell with untrusted data.
+### Mitigations
 
-## Publishing
-
-Releases are git tags; publishing to crates.io needs a registry token, which is never stored in the
-repository.
-
-To report a vulnerability, see [SECURITY.md](../SECURITY.md).
+- **No Code Execution**: Transcripts and policies are parsed as passive data; no tool calls or shell commands are ever replayed.
+- **No Network or Environment Reads**: The CLI and scripts never make network connections or read environment variables.
+- **Bounded Resource Consumption**:
+  - Each transcript line is capped at `MAX_LINE_BYTES` (1 MiB).
+  - Policy files are capped at `MAX_POLICY_BYTES` (1 MiB).
+  - JSON structural validation caps nesting depth at 64.
+  - Trajectory analysis streams events with a 64-entry sliding window so 100,000+ events execute in O(1) working memory.
+- **Safe Error Reporting**: Error messages include stable codes (`E_PARSE_TRACE`, `E_PARSE_POLICY`, `E_INVALID_ARGS`, `E_IO`, `E_INPUT_TOO_LARGE`) and truncate echoed fragments to under 200 characters.
