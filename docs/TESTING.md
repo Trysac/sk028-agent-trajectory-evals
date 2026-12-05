@@ -1,35 +1,11 @@
-# Testing
-
-## Running
-
-```sh
-cargo test                                                # unit, integration, property and doc tests
-cargo llvm-cov                                            # the same with a coverage summary
-cargo run --locked --manifest-path scripts/check/Cargo.toml   # every gate, as CI and the factory run it
-```
-
-## Policy
-
-- Line coverage of the library (measured by `cargo llvm-cov`) must stay at or above 80 %; the gate
-  fails below it.
-- Integration tests in `tests/` exercise the public API only. They assert every observable effect:
-  returned values, returned errors (`assert_eq!(f(x), Err(Error::...))`) and their messages.
-- Property tests (`proptest!`) state invariants such as idempotence or round trips; the README
-  example runs as a doc test.
-- Each bug fix starts with a failing test that reproduces it.
-- Tests are deterministic: no network, no wall clock, no dependence on test order.
+# Testing Strategy
 
 ## Tiers
 
-- Local tier (every gate run, coverage measured here): unit, integration, property and doc tests, plus
-  conformance on small fixtures kept in the repository.
-- CI tier: conformance that needs an external tool or a download. Start the file under `tests/` with
-  `#![cfg(feature = "conformance")]`; `scripts/check` enables the `conformance` feature only when
-  `FABRICA_CI=1`, while clippy always compiles it. The CI `conformance` job sets `FABRICA_CI=1` and runs
-  the full suite. Tools are installed by the optional `ci/conformance-setup.sh` (bash, CI only; verify
-  every download against a pinned SHA-256), and tests skip cleanly when their tool is missing.
+1. **Unit & Rule Fixture Tests (`tests/api.rs`)**:
+   - Every rule (`SK028-R01` through `SK028-R07`) has positive and negative fixtures under `tests/fixtures/`.
+   - Covers all 7 minimum test cases from the specification: clean trace (exit 0), forbidden tool (`SK028-R01`), 3 identical consecutive calls (`SK028-R02`), `A-B-A-B-A-B` loop (`SK028-R03`), malformed JSON line (exit 2 with line number), empty transcript (exit 0), and `diff` between two runs.
+   - Verifies byte-identical output across multiple runs and bounded-memory processing of a 100,000-event transcript.
 
-## Layout
-
-Integration tests live in `tests/`, one file per area; private helpers may have `#[cfg(test)]` unit
-tests next to them. Fixtures and golden files go in `tests/fixtures/`.
+2. **Property Tests (`proptest` in `tests/api.rs`)**:
+   - Verifies determinism across arbitrary step sequences and ensures the parser never panics on arbitrary strings.
