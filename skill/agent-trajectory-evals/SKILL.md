@@ -1,6 +1,8 @@
 ---
 name: agent-trajectory-evals
 description: "Evaluate agent trajectories from exported transcripts: tool-call sequence, redundant steps, loops and policy violations, with a deterministic report and rubric for the final outcome."
+metadata:
+  version: "1.0.0"
 ---
 
 # Agent Trajectory Evals (Lite)
@@ -12,6 +14,14 @@ Activate this skill when the user asks to:
 - "Were there loops or redundant steps in this execution?"
 - "Check that the agent did not use forbidden tools"
 - "Evaluate the sequence of tool calls in this transcript"
+
+## When NOT to use
+
+- Comparing two versions of a skill on golden cases: use skill-evals.
+- Live monitoring of agents in production: instrument them with genai-otel-instrumentation; this skill reads exported transcripts.
+- Writing the post-mortem of a failed run that hit users: use llm-incident-runbook.
+- Scoring free-text answer quality with an LLM judge: design and calibrate it with llm-judge-calibration.
+- Transcripts without tool-call records: the checks need the tool-call sequence; plain chat logs give nothing to evaluate.
 
 ## Agent Flow
 
