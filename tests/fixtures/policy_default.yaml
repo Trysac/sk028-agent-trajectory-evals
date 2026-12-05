@@ -1,0 +1,8 @@
+allowed_tools: [read_file, edit_file, run_tests, ask_user, handle_error, delete_file]
+max_consecutive_repeats: 3
+loop_threshold: 3
+max_steps: 5
+required_sequence: [read_file, run_tests]
+error_recovery_tools: [handle_error, ask_user]
+destructive_tools: [delete_file]
+confirmation_tools: [ask_user]

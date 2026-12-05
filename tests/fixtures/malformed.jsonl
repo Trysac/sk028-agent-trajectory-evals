@@ -1,0 +1,2 @@
+{"step":1,"tool":"read_file","args_hash":"a1","status":"ok"}
+{"step":2,"tool":"broken_json

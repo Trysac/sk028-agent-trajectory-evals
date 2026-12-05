@@ -1,31 +1,20 @@
 # Architecture
 
-## Purpose
+## Overview
 
-`trysac-agent-trajectory-evals` is a small, dependency-free Rust library: Evaluate agent trajectories from exported transcripts: tool-call sequence, redundant steps, loops and policy violations, with a deterministic report and rubric for the final outcome
+`agent-trajectory-evals` (`sk028`) is structured as a zero-dependency Rust library (`src/lib.rs`) with a thin CLI entry point (`src/main.rs`), accompanied by a POSIX-portable Lite skill (`skill/agent-trajectory-evals/`) and a complete Pro pack (`pro/agent-trajectory-evals/`).
 
-## Shape
+## Core Components
 
-```text
-caller code --> crate agent_trajectory_evals (src/lib.rs)
-                    |
-                    +-- pure functions, no I/O, no global mutable state
-                    +-- private modules under src/ (optional)
-```
+1. **Parser & Normalizer (`parse_trace_line`, `normalize_reader`)**:
+   - Accepts Generic JSONL, Anthropic `tool_use` JSONL, OpenAI `tool_calls` JSONL, or normalized CSV (`step,tool,args_hash,status`).
+   - Enforces `MAX_LINE_BYTES` (1 MiB) and maximum JSON nesting depth (64) to protect against malformed or adversarial inputs.
+   - Computes deterministic 32-bit FNV-1a hex hashes (`short_hash`) when raw argument objects are provided instead of pre-hashed `args_hash`.
 
-- **Public API**: every `pub` item reachable from `src/lib.rs`. Private modules and `pub(crate)` items
-  may change without a major version.
-- **Errors**: invalid input returns `Err` with the crate's `Error` enum (`#[non_exhaustive]`, so new
-  variants are not breaking). The library never panics on input, prints or exits.
-- **Side effects**: none. If a feature needs I/O, accept a trait (`std::io::Read` or a small custom
-  one) instead of opening resources, and record the choice in an ADR.
-- **Safety**: `unsafe` code is forbidden by the crate's lints.
+2. **Streaming Rule Engine (`check_reader`)**:
+   - Processes transcripts line-by-line using `BufRead`.
+   - Maintains a bounded sliding window of `WINDOW_SIZE` (64 steps) for `SK028-R03` cycle detection, enabling 100,000+ event transcripts to be evaluated in constant memory.
+   - Evaluates all 7 rules (`SK028-R01` through `SK028-R07`) in a single pass and sorts findings deterministically by `(step, rule)`.
 
-## Quality contract
-
-`scripts/check` is the single definition of the gates; `fabrica.json` tells the factory and CI
-how to run it. See [TESTING.md](TESTING.md).
-
-## Decisions
-
-Architecture decisions are recorded in [decisions/](decisions/) as numbered ADRs.
+3. **Trajectory Diff (`diff_str`)**:
+   - Compares step signatures (`tool:args_hash:status`) between two runs and outputs added and removed steps in JSON or Markdown.

@@ -1,42 +1,42 @@
 # agent-trajectory-evals
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![CI](https://github.com/Trysac/sk028-agent-trajectory-evals/actions/workflows/ci.yml/badge.svg)](https://github.com/Trysac/sk028-agent-trajectory-evals/actions/workflows/ci.yml)
-
-Evaluate agent trajectories from exported transcripts: tool-call sequence, redundant steps, loops and policy violations, with a deterministic report and rubric for the final outcome
-
-## Problem
-
-Describe in two or three sentences the concrete problem this utility solves, who hits it, and what
-they do today without it. Replace this paragraph when the first real feature lands.
+Evaluate agent trajectories from exported transcripts: tool-call sequence, redundant steps, loops and policy violations, with a deterministic report and rubric for the final outcome.
 
 ## Install
 
-```sh
-cargo add trysac-agent-trajectory-evals --git https://github.com/Trysac/sk028-agent-trajectory-evals
+```bash
+cargo build --release
 ```
-
-Requires Rust 1.88 or newer. No dependencies outside the standard library.
 
 ## Usage
 
+Evaluate an exported JSONL transcript against a YAML policy in Rust or from the CLI:
+
 ```rust
-use agent_trajectory_evals::{Error, normalize};
+use agent_trajectory_evals::{Policy, check_str};
 
-// normalize trims surrounding whitespace and lower-cases the text.
-assert_eq!(normalize("  Hello World ").as_deref(), Ok("hello world"));
-
-// Blank input is rejected explicitly instead of returning an empty string.
-assert_eq!(agent_trajectory_evals::normalize("   "), Err(Error::Blank));
+let policy = Policy::parse_yaml("allowed_tools: [read_file, write_file]\nmax_steps: 5\n")?;
+let trace = "{\"step\":1,\"tool\":\"read_file\",\"args_hash\":\"a1\",\"status\":\"ok\"}\n";
+let report = check_str(trace, &policy)?;
+assert_eq!(report.steps, 1);
+assert!(!report.has_errors());
+# Ok::<(), agent_trajectory_evals::Error>(())
 ```
 
-## Documentation
+CLI invocation and deterministic JSON output:
 
-- [Architecture](docs/ARCHITECTURE.md) and [decisions](docs/decisions/)
-- [Testing](docs/TESTING.md) and [security](docs/SECURITY.md)
-- [Project record](docs/PROJECT.md) and [stack](docs/STACK.md)
-- [Changelog](CHANGELOG.md) and [contributing guide](CONTRIBUTING.md)
+```bash
+agent-trajectory-evals check --trace trace.jsonl --policy policy.yaml --format json
+```
 
-## License
+```json
+{"steps":2,"repeated":0,"errors":0,"findings":[{"rule":"SK028-R01","step":2,"tool":"exec_shell","severity":"error","message":"tool 'exec_shell' is not allowed by policy"}]}
+```
 
-[MIT](LICENSE) (c) 2026 Miguel Gomez
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Clean trajectory (no error findings) |
+| `1` | One or more error findings detected (`SK028-R01` .. `SK028-R07`) |
+| `2` | Usage error, unreadable file, or malformed transcript/policy |
